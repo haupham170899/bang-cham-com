@@ -377,14 +377,15 @@ function parseInternal(sh,fname){
     if(o&&!n.includes('tong')){const key=dkey(o.y,o.m,o.d);if(!seen.has(key)){seen.add(key);days.push({c,key})}}
   }
   if(!days.length)throw new Error('Không thấy cột ngày trong file '+fname);
-  const students=[],checks=[];let fileTot=null;
+  const students=[],checks=[],idc={};let fileTot=null;
   for(let r=hr+1;r<=sh.maxR;r++){
     const nm=sh.get(r,nameCol);
     if(typeof nm!=='string'||!nm.trim())continue;
-    if(norm(nm).startsWith('tong')){fileTot={};for(const d of days){const v=sh.get(r,d.c);fileTot[d.key]=typeof v==='number'?v:0}break}
+    if(/^(tong|cong|tong cong)$/.test(norm(nm).replace(/[:.]/g,'').trim())){fileTot={};for(const d of days){const v=sh.get(r,d.c);fileTot[d.key]=typeof v==='number'?v:0}break}
     const marks={};let cnt=0;
     for(const d of days){const v=sh.get(r,d.c);const on=typeof v==='string'&&v.trim().toLowerCase()==='x';marks[d.key]=on;if(on)cnt++}
     const st={name:nm.trim().replace(/\s+/g,' ').normalize('NFC'),marks};
+    {const b=norm(st.name);idc[b]=(idc[b]||0)+1;st.id=idc[b]>1?b+'#'+idc[b]:b}
     if(xCol){const x=sh.get(r,xCol);if(typeof x==='number'&&x!==cnt)checks.push(`${st.name}: file ghi ${x} bữa, đếm được ${cnt} dấu x`)}
     if(xCol&&yCol){const x=sh.get(r,xCol),y=sh.get(r,yCol);if(typeof x==='number'&&typeof y==='number'&&x>0)st._p=y/x}
     students.push(st);
@@ -405,12 +406,12 @@ function mergeInternal(list){
   const out={};
   for(const p of list){
     let c=out[p.key];
-    if(!c){out[p.key]={key:p.key,name:p.name,teacher:p.teacher,price:p.price,students:p.students.map(s=>({name:s.name,marks:{...s.marks}})),days:[...p.days],checks:[...p.checks],files:[p.fname]};continue}
+    if(!c){out[p.key]={key:p.key,name:p.name,teacher:p.teacher,price:p.price,students:p.students.map(s=>({name:s.name,id:s.id,marks:{...s.marks}})),days:[...p.days],checks:[...p.checks],files:[p.fname]};continue}
     c.files.push(p.fname);c.checks.push(...p.checks);c.teacher=c.teacher||p.teacher;c.price=c.price||p.price;
     for(const d of p.days)if(!c.days.includes(d))c.days.push(d);
     for(const s of p.students){
-      let t=c.students.find(x=>norm(x.name)===norm(s.name));
-      if(!t){t={name:s.name,marks:{}};c.students.push(t)}
+      let t=c.students.find(x=>x.id===s.id);
+      if(!t){t={name:s.name,id:s.id,marks:{}};c.students.push(t)}
       Object.assign(t.marks,s.marks);
     }
   }
@@ -475,7 +476,7 @@ function renderSchoolInfo(){
   msg($('#schoolInfo'),'info',`Bảng tổng của trường có sẵn trong hệ thống: <b>${Object.keys(SCHOOL.byClass).length}</b> lớp × <b>${d.length}</b> ngày (tháng ${mo.join(', ')}).`);
 }
 const curClass=()=>S.classes[S.cls];
-const okey=(c,s,d)=>c.key+'|'+norm(s.name)+'|'+d;
+const okey=(c,s,d)=>c.key+'|'+(s.id||norm(s.name))+'|'+d;
 const markOf=(c,s,d)=>{const k=okey(c,s,d);return k in S.over?S.over[k]:!!s.marks[d]};
 
 function buildModel(){
