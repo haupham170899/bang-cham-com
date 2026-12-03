@@ -547,7 +547,8 @@ function buildModel(){
   const inRange=c.days.filter(k=>k>=S.from&&k<=S.to).sort();
   const all=inRange.map(k=>{
     const total=c.students.filter(s=>markOf(c,s,k)).length;
-    const sv=sc&&k in sc?sc[k]:undefined;
+    let sv=sc&&k in sc?sc[k]:undefined;
+    if(sv===undefined&&sc&&total===0)sv=0; // lớp 0 bữa & trường không có thông tin ngày đó → coi là khớp
     return{key:k,total,school:sv};
   });
   const days=[],skipped=[];
@@ -677,7 +678,7 @@ async function renderExport(m){
   const per=isFullMonth(S.from,S.to)?`Tháng ${fp.m}/${fp.y}`:`${fmtDMY(S.from)} – ${fmtDMY(S.to)}`;
   const bad=r.lech+r.thieu;
   let h=`<ul class="exl"><li>Lớp: <b>${esc(m.c.name)}</b></li>`
-   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?` (trong đó <span class="neTxt">${m.dropped.length} bạn không ăn trưa tại trường</span>)`:''}</li>`
+   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?`<br><i class="neTxt">(trong đó ${m.dropped.length} bạn không ăn trưa tại trường)</i>`:''}</li>`
    +`<li>Thời gian: <b>${per}</b><br><i>(từ ${fmtDMY(S.from)} đến ${fmtDMY(S.to)})</i></li>`
    +`<li>Số ngày chấm cơm: <b>${m.days.length}</b> ngày</li>`
    +`<li><b>Lưu ý:</b><ul><li>${r.good?'<b>Đã khớp</b> bảng tổng của trường.':`<b>Chưa khớp</b> bảng tổng của trường (${bad}/${m.days.length} ngày lệch).`}</li>`
