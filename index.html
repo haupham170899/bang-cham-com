@@ -230,6 +230,7 @@ html,body{height:100%;overflow:hidden}
 .dft td.tt{font-weight:700;background:#f7fbff;white-space:pre-wrap;max-width:560px}
 @media(max-width:820px){.dtab{padding:10px 12px}.dfi{flex-wrap:wrap}.dfi .tx{flex:1 1 60%}#p0 .dfview{min-height:320px}}
 .pgbar{display:flex;gap:8px;margin-bottom:8px}.pgbar .btn.on{background:#1890ff;color:#fff;border-color:#1890ff}
+.exl{margin:0;padding-left:18px;line-height:1.55}.exl ul{margin:2px 0 0;padding-left:20px}
 </style>
 </head>
 <body>
@@ -651,8 +652,17 @@ async function renderExport(m){
   if(!m.days.length){msg(sum,'bad','Không có ngày ăn nào trong khoảng đã chọn — quay lại Bước 1.');wrap.innerHTML='';return}
   const r=reconStat(m);
   const money=m.rows.reduce((a,x)=>a+x.money,0);
-  let h=`Lớp <b>${esc(m.c.name)}</b> · ${m.rows.length} học sinh${m.dropped.length?` (đã loại ${m.dropped.length} bạn không ăn bữa nào)`:''} · ${m.days.length} ngày ăn (${fmtDMY(S.from)} – ${fmtDMY(S.to)}) · tổng tiền còn lại <b>${vnd(money)}đ</b>.`;
-  if(!r.good)h+=`<br><b>Lưu ý:</b> ${r.lech+r.thieu} ngày chưa khớp bảng tổng trường — vẫn xuất được, nhưng nên kiểm tra lại ở Bước 2/3.`;
+  const fp=parseKey(S.from);
+  const per=isFullMonth(S.from,S.to)?`Tháng ${fp.m}/${fp.y} (từ ${fmtDMY(S.from)} đến ${fmtDMY(S.to)})`:`Từ ${fmtDMY(S.from)} đến ${fmtDMY(S.to)}`;
+  const bad=r.lech+r.thieu;
+  let h=`<ul class="exl"><li>Lớp: <b>${esc(m.c.name)}</b></li>`
+   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?` (đã loại ${m.dropped.length} bạn không ăn bữa nào)`:''}</li>`
+   +`<li>Thời gian: <b>${per}</b></li>`
+   +`<li>Số ngày chấm cơm: <b>${m.days.length}</b> ngày</li>`
+   +`<li>Tổng tiền còn lại: <b>${vnd(money)}đ</b></li>`
+   +`<li>Lưu ý:<ul><li>Trạng thái: ${r.good?'<b>Đã khớp</b> bảng tổng của trường.':`<b>Chưa khớp</b> bảng tổng của trường (${bad}/${m.days.length} ngày lệch).`}</li>`
+   +(r.good?'':`<li>Có ${bad} ngày chưa khớp bảng tổng trường — vẫn xuất được, nhưng nên kiểm tra lại ở Bước 2/3.</li>`)
+   +`</ul></li></ul>`;
   msg(sum,r.good?'ok':'warn',h);
   const tk=++expToken;
   try{await ensureFonts();if(tk!==expToken)return;wrap.innerHTML='';const L=layoutSheet(m);const np=L.pages.length;
