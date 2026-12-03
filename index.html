@@ -237,6 +237,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
 .addwrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:360px}.addmsg{font-size:12px;line-height:1.4;color:#52617a;text-align:right}.addmsg.ok{color:#237804}.addmsg.err{color:#c0392b}
 @media(max-width:820px){.addwrap{align-items:stretch;max-width:none;width:100%;margin-bottom:8px}.addmsg{text-align:left}}
 #p0 .p2head>div:first-child{flex:1 1 360px;min-width:0}.addwrap{flex:0 0 auto}
+.pwov{position:fixed;inset:0;background:rgba(0,21,41,.55);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}.pwbox{background:#fff;border-radius:14px;padding:20px 22px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}.pwbox p{margin:6px 0 12px;font-size:13px;color:#52617a}.pwbox input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cfd9e6;border-radius:8px;font:inherit}.pwerr{color:#c0392b;font-size:12.5px;min-height:18px;margin-top:6px}.pwbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 </style>
 </head>
 <body>
@@ -511,11 +512,12 @@ function applySchool(sc){
   for(const [k,row] of Object.entries(sc.byClass))SCHOOL.byClass[k]=Object.assign(SCHOOL.byClass[k]||{},row);
   SCHOOL.days=[...new Set([...SCHOOL.days,...sc.days])].sort();
 }
+const CLOUD_URL='https://script.google.com/macros/s/AKfycbwlrJdhPavEOnnuYXrTe4DpEL40oRmz52ZbMBZ8Cu2NnZpeQjauqoarQFbCagEXteji/exec';
 let USERFILES=[];
 function initSchool(){
   SCHOOL={byClass:{},days:[]};applySchool(SCHOOL_DEFAULT);SCHOOL_EXTRA.forEach(applySchool);
   try{const x=localStorage.getItem('cc_school');if(x)applySchool(JSON.parse(x))}catch(e){}
-  try{USERFILES=JSON.parse(localStorage.getItem('cc_userfiles')||'[]')}catch(e){USERFILES=[]}
+  try{if(!USERFILES.length)USERFILES=JSON.parse(localStorage.getItem('cc_cloud')||'[]')}catch(e){USERFILES=[]}
   USERFILES.forEach(f=>applySchool(f.data));
 }
 function saveSchool(){try{localStorage.setItem('cc_school',JSON.stringify(SCHOOL))}catch(e){}}
@@ -1159,6 +1161,7 @@ async function dfOpen(f){
   const v=$('#dfview');v.hidden=false;dfCur=f;
   $('#dfTitle').textContent=f.name;$('#dfscroll').innerHTML='<div style="padding:16px;color:#6b7a90">Đang mở file…</div>';
   try{
+    if(f.cloud){dfSheets=[cloudSheet(f)];dfHdr=null;$('#dfSheet').style.display='none';dfRender(0);v.scrollIntoView({block:'nearest'});return}
     dfSheets=await readXlsx(new Blob([dfBytes(f)]));
     dfHdr=null;try{const r=parseSchool(dfSheets,[f.m]);dfHdr={sheet:r.sheet,hdr:r.hdr}}catch(e){}
     const sel=$('#dfSheet');sel.innerHTML=dfSheets.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('');
@@ -1168,17 +1171,58 @@ async function dfOpen(f){
     v.scrollIntoView({block:'nearest'});
   }catch(e){$('#dfscroll').innerHTML='<div style="padding:16px;color:#c0392b">Không mở được file: '+esc(e.message||e)+'</div>'}
 }
-function allFiles(){return [...DATAFILES.map(f=>Object.assign({y:2026},f)),...USERFILES.map(f=>Object.assign({user:true},f))].sort((a,b)=>(b.y-a.y)||(b.m-a.m))}
+function allFiles(){return [...DATAFILES.map(f=>Object.assign({y:2026},f)),...USERFILES.map(f=>Object.assign({user:true,cloud:true},f))].sort((a,b)=>(b.y-a.y)||(b.m-a.m))}
 function renderDataFiles(){
   const L=allFiles();
-  $('#dflist').innerHTML=L.map((f,i)=>`<div class="dfi"><div class="ic">T${f.m}</div><div class="tx"><b>Tháng ${f.m}/${f.y}${f.user?' <small style="color:#0b6bcb;font-weight:600">· thêm trên máy này</small>':''}</b><span>${esc(f.name)} · ${(f.size/1024).toFixed(0)} KB</span></div><button class="btn sec" data-v="${i}" type="button">Xem</button><button class="btn" data-d="${i}" type="button">⬇ Tải xuống</button>${f.user?`<button class="btn sec" data-x="${i}" type="button" title="Xóa file đã thêm trên máy này">Xóa</button>`:''}</div>`).join('');
+  $('#dflist').innerHTML=L.map((f,i)=>`<div class="dfi"><div class="ic">T${f.m}</div><div class="tx"><b>Tháng ${f.m}/${f.y}${f.user?' <small style="color:#0b6bcb;font-weight:600">· mới cập nhật</small>':''}</b><span>${f.cloud?'Dữ liệu tổng hợp tháng '+f.m+'/'+f.y+' (Thầy Hậu cập nhật)':esc(f.name)+' · '+(f.size/1024).toFixed(0)+' KB'}</span></div><button class="btn sec" data-v="${i}" type="button">Xem</button>${f.cloud?'':`<button class="btn" data-d="${i}" type="button">⬇ Tải xuống</button>`}${f.cloud?`<button class="btn sec" data-x="${i}" type="button" title="Xóa tháng này (cần mật khẩu quản trị)">Xóa</button>`:''}</div>`).join('');
 }
-$('#dflist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=allFiles();if(b.dataset.v!==undefined)dfOpen(L[+b.dataset.v]);else if(b.dataset.d!==undefined)dfDownload(L[+b.dataset.d]);else if(b.dataset.x!==undefined){const f=L[+b.dataset.x];if(confirm('Xóa file "'+f.name+'" đã thêm trên máy này?')){USERFILES=USERFILES.filter(u=>!(u.y===f.y&&u.m===f.m));try{localStorage.setItem('cc_userfiles',JSON.stringify(USERFILES))}catch(e){}initSchool();renderDataFiles();renderSchoolInfo();refreshAll()}}});
+$('#dflist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=allFiles();if(b.dataset.v!==undefined)dfOpen(L[+b.dataset.v]);else if(b.dataset.d!==undefined)dfDownload(L[+b.dataset.d]);else if(b.dataset.x!==undefined){const f=L[+b.dataset.x];cloudDelete(f)}});
 $('#dfSheet').onchange=e=>dfRender(+e.target.value);
 $('#dfClose').onclick=()=>{$('#dfview').hidden=true;dfSheets=null;$('#dfscroll').innerHTML=''};
 
 function addMsg(t,c){const e=$('#addMsg');e.className='addmsg '+(c||'');e.textContent=t}
-$('#btnAddSchool').onclick=()=>$('#fileSchool').click();
+function cloudSheet(f){
+  const days=f.data.days,cls=Object.keys(f.data.byClass).sort();
+  return{name:'Tháng '+f.m,maxR:cls.length+1,maxC:days.length+1,get(r,c){
+    if(r===1)return c===1?'Lớp':(c-1<=days.length?fmtDM(days[c-2]):null);
+    const k=cls[r-2];if(c===1)return k;const d=days[c-2];const v=f.data.byClass[k][d];return v===undefined?null:v}};
+}
+/* hiển thị ngày dạng dd/mm cho sheet đám mây */
+async function cloudCall(body){
+  const r=await fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  return r.json();
+}
+function askPw(){
+  return new Promise(res=>{
+    const pw=sessionStorage.getItem('cc_pw');if(pw)return res(pw);
+    const o=document.createElement('div');o.className='pwov';
+    o.innerHTML='<div class="pwbox"><b>Mật khẩu quản trị</b><p>Chỉ Thầy Hậu mới được thêm/xóa dữ liệu tổng của trường.</p><input type="password" id="pwIn" autocomplete="off" placeholder="Nhập mật khẩu"><div class="pwerr" id="pwErr"></div><div class="pwbtn"><button class="btn sec sm" id="pwNo" type="button">Hủy</button><button class="btn sm" id="pwOk" type="button">Xác nhận</button></div></div>';
+    document.body.appendChild(o);const inp=o.querySelector('#pwIn');inp.focus();
+    const done=v=>{o.remove();res(v)};
+    o.querySelector('#pwNo').onclick=()=>done(null);
+    const ok=async()=>{const v=inp.value;if(!v)return;const b=o.querySelector('#pwOk');b.disabled=true;b.textContent='Đang kiểm tra…';
+      try{const r=await cloudCall({action:'check',password:v});if(r.ok){sessionStorage.setItem('cc_pw',v);done(v)}else{o.querySelector('#pwErr').textContent=r.error||'Sai mật khẩu';b.disabled=false;b.textContent='Xác nhận'}}
+      catch(e){o.querySelector('#pwErr').textContent='Không kết nối được hệ thống. Kiểm tra mạng rồi thử lại.';b.disabled=false;b.textContent='Xác nhận'}};
+    o.querySelector('#pwOk').onclick=ok;inp.onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')done(null)};
+  });
+}
+async function cloudLoad(){
+  try{
+    const r=await fetch(CLOUD_URL).then(x=>x.json());
+    if(r&&r.ok){USERFILES=r.files.map(f=>({y:f.y,m:f.m,name:f.name,size:f.size,data:f.data}));try{localStorage.setItem('cc_cloud',JSON.stringify(USERFILES))}catch(e){}
+      initSchool();renderDataFiles();renderSchoolInfo();if(typeof refreshAll==='function')refreshAll()}
+  }catch(e){}
+}
+async function cloudDelete(f){
+  const pw=await askPw();if(!pw)return;
+  if(!confirm('Xóa dữ liệu tháng '+f.m+'/'+f.y+' khỏi hệ thống chung?'))return;
+  try{const r=await cloudCall({action:'delete',password:pw,y:f.y,m:f.m});
+    if(!r.ok){addMsg(r.error||'Không xóa được','err');if(/mật khẩu/i.test(r.error||''))sessionStorage.removeItem('cc_pw');return}
+    USERFILES=USERFILES.filter(u=>!(u.y===f.y&&u.m===f.m));try{localStorage.setItem('cc_cloud',JSON.stringify(USERFILES))}catch(e){}
+    initSchool();renderDataFiles();renderSchoolInfo();refreshAll();addMsg('Đã xóa tháng '+f.m+'/'+f.y+' khỏi hệ thống.','ok');
+  }catch(e){addMsg('Không kết nối được hệ thống.','err')}
+}
+$('#btnAddSchool').onclick=async()=>{const pw=await askPw();if(pw)$('#fileSchool').click()};
 $('#fileSchool').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
@@ -1187,14 +1231,17 @@ $('#fileSchool').onchange=async e=>{
     const data=parseSchool(sheets,[]);
     const cnt={};data.days.forEach(k=>{const t=k.slice(0,7);cnt[t]=(cnt[t]||0)+1});
     const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];const y=+top.slice(0,4),m=+top.slice(5,7);
-    const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
-    const rec={y,m,name:f.name,size:f.size,b64:btoa(bin),data:{byClass:data.byClass,days:data.days}};
-    USERFILES=USERFILES.filter(u=>!(u.y===y&&u.m===m));USERFILES.push(rec);
-    try{localStorage.setItem('cc_userfiles',JSON.stringify(USERFILES))}catch(err){USERFILES.pop();throw new Error('Bộ nhớ trình duyệt đầy, không lưu được file')}
+    const pw=sessionStorage.getItem('cc_pw');if(!pw)throw new Error('Cần nhập mật khẩu quản trị');
+    addMsg('Đang lưu lên hệ thống…');
+    const r=await cloudCall({action:'put',password:pw,y,m,name:f.name,size:f.size,data:{byClass:data.byClass,days:data.days}});
+    if(!r.ok){if(/mật khẩu/i.test(r.error||''))sessionStorage.removeItem('cc_pw');throw new Error(r.error||'Không lưu được')}
+    USERFILES=USERFILES.filter(u=>!(u.y===y&&u.m===m));USERFILES.push({y,m,name:f.name,size:f.size,data:{byClass:data.byClass,days:data.days}});
+    try{localStorage.setItem('cc_cloud',JSON.stringify(USERFILES))}catch(err){}
     initSchool();renderDataFiles();renderSchoolInfo();refreshAll();
-    addMsg(`Đã thêm tháng ${m}/${y}: ${Object.keys(data.byClass).length} lớp, ${data.days.length} ngày. Dữ liệu này chỉ lưu trên máy này; muốn áp dụng chính thức cho mọi người, cần Thầy Hậu duyệt và cập nhật hệ thống.`,'ok');
+    addMsg(`Đã lưu tháng ${m}/${y} lên hệ thống chung: ${Object.keys(data.byClass).length} lớp, ${data.days.length} ngày. Mọi người mở web sẽ thấy dữ liệu này.`,'ok');
   }catch(err){addMsg('Không thêm được: '+(err.message||err),'err')}
 };
+cloudLoad();
 $('#dtab').onclick=()=>showStep(0);
 renderDataFiles();
 window.__app={S,showStep,buildModel,buildXlsx,layoutSheet,buildPdf,parseInternal,parseSchool,readXlsx};
