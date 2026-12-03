@@ -54,6 +54,8 @@ table.pv-t .dl{background:#fff6c7}
 table.pv-t th.dl{background:#ffec8a}
 table.pv-t td.mk.dl:hover{background:#ffe27a}
 table.pv-t th{background:#e8eef7}
+table.pv-t tr.ne td{color:#4a90d9}
+.neTxt{color:#4a90d9;font-weight:600}
 table.pv-t tr.tot td{font-weight:700;background:#e8eef7}
 details{margin-top:10px;font-size:13.5px}summary{cursor:pointer;color:var(--acc);font-weight:600}
 .hint{color:var(--mut);font-size:12.5px;margin-top:6px}
@@ -287,7 +289,6 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
       <label class="f">Từ ngày<input id="dFrom" class="dmy" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Đến ngày<input id="dTo" class="dmy" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off"></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="incAll"> Giữ cả ngày không có bữa ăn</label>
-      <label class="f" style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" id="keepZero"> Giữ cả học sinh không ăn bữa nào</label>
     </div>
     <div id="rangeNote"></div>
     <div class="nav2"><span class="sp"></span><button class="btn" data-go="2" id="go2" disabled>Tiếp: Đối chiếu →</button></div>
@@ -511,7 +512,7 @@ function parseSchool(sheets,hintMonths){
 }
 
 /* ---------- trạng thái ---------- */
-const S={step:1,classes:{},cls:'',from:'',to:'',incAll:false,keepZero:false,over:{},meals:22,price:60000,teacher:'',year:'',sign:'',priceTouched:false,teacherTouched:false};
+const S={step:1,classes:{},cls:'',from:'',to:'',incAll:false,over:{},meals:22,price:60000,teacher:'',year:'',sign:'',priceTouched:false,teacherTouched:false};
 /* dữ liệu bảng tổng trường có sẵn trong hệ thống (tháng 11/2026), có thể cập nhật thêm */
 const SCHOOL_DEFAULT={"byClass":{},"days":[]};
 const SCHOOL_EXTRA=[];
@@ -555,15 +556,12 @@ function buildModel(){
   }
   const meals=+S.meals||0,price=+S.price||0;
   const dropped=[];
-  const rows=c.students.filter(s=>{
-    if(S.keepZero||!days.length)return true;
-    const any=days.some(d=>!!s.marks[d.key]);
-    if(!any)dropped.push(s.name);
-    return any;
-  }).map(s=>{
+  const rows=c.students.map(s=>{
     const marks=days.map(d=>markOf(c,s,d.key));
     const ate=marks.filter(Boolean).length;
-    return{s,marks,ate,extra:meals-ate,money:(meals-ate)*price};
+    const noEat=days.length>0&&ate===0;
+    if(noEat)dropped.push(s.name);
+    return{s,marks,ate,noEat,extra:noEat?0:meals-ate,money:noEat?0:(meals-ate)*price};
   });
   return{c,school,sc,days,skipped,dropped,rows,meals,price,
     sumInternal:days.reduce((a,d)=>a+d.total,0),
@@ -679,7 +677,7 @@ async function renderExport(m){
   const per=isFullMonth(S.from,S.to)?`Tháng ${fp.m}/${fp.y}`:`${fmtDMY(S.from)} – ${fmtDMY(S.to)}`;
   const bad=r.lech+r.thieu;
   let h=`<ul class="exl"><li>Lớp: <b>${esc(m.c.name)}</b></li>`
-   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?` (đã loại ${m.dropped.length} bạn không ăn bữa nào)`:''}</li>`
+   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?` (trong đó <span class="neTxt">${m.dropped.length} bạn không ăn trưa tại trường</span>)`:''}</li>`
    +`<li>Thời gian: <b>${per}</b><br><i>(từ ${fmtDMY(S.from)} đến ${fmtDMY(S.to)})</i></li>`
    +`<li>Số ngày chấm cơm: <b>${m.days.length}</b> ngày</li>`
    +`<li><b>Lưu ý:</b><ul><li>${r.good?'<b>Đã khớp</b> bảng tổng của trường.':`<b>Chưa khớp</b> bảng tổng của trường (${bad}/${m.days.length} ngày lệch).`}</li>`
@@ -711,7 +709,7 @@ function renderNote(m){
   if(!m.days.length){msg(el,'bad','Không có ngày nào có bữa ăn trong khoảng đã chọn.');return}
   h=`Có <b>${m.days.length}</b> ngày ăn trong khoảng ${fmtDMY(S.from)} – ${fmtDMY(S.to)}.`;
   if(m.skipped.length)h+=` Đã bỏ qua ${m.skipped.length} ngày không có bữa ăn: ${m.skipped.map(fmtDM).join(', ')}.`;
-  if(m.dropped.length)h+=` Đã loại ${m.dropped.length} học sinh không ăn bữa nào trong tháng: ${m.dropped.map(esc).join(', ')}.`;
+  if(m.dropped.length)h+=` Có ${m.dropped.length} học sinh không tích bữa nào nên hiểu là không ăn trưa tại trường (tổng bữa = 0, bữa thừa = 0, số tiền = 0): ${m.dropped.map(esc).join(', ')}.`;
   msg(el,'info',h);
 }
 function renderRecon(m){
@@ -748,10 +746,10 @@ function renderPreview(m){
   const bad=m.days.map(d=>d.school===undefined||d.school!==d.total);
   const nb=bad.filter(Boolean).length,nok=m.days.length-nb;
   const list=m.days.filter((d,j)=>bad[j]).map(d=>`<b>${fmtDM(d.key)}</b> (lớp ${d.total} – trường ${d.school===undefined?'không có':d.school})`).join(', ');
-  $('#dlNote').innerHTML=`<div class="statbar ${nb?'warn':'ok'}">Đã khớp <b>${nok}/${m.days.length}</b> ngày · ${nb?`Chưa khớp <b>${nb}</b> ngày: ${list}`:'Không còn ngày nào chưa khớp.'}${m.dropped.length?` · Đã loại <b>${m.dropped.length}</b> học sinh không ăn bữa nào: ${m.dropped.map(esc).join(', ')}`:''}</div>`;
+  $('#dlNote').innerHTML=`<div class="statbar ${nb?'warn':'ok'}">Đã khớp <b>${nok}/${m.days.length}</b> ngày · ${nb?`Chưa khớp <b>${nb}</b> ngày: ${list}`:'Không còn ngày nào chưa khớp.'}${m.dropped.length?` · <span class="neTxt"><b>${m.dropped.length}</b> học sinh không ăn trưa tại trường: ${m.dropped.map(esc).join(', ')}</span>`:''}</div>`;
   $('#pvCap').textContent=titleText(m);
   const H=m.days.map((d,j)=>`<th class="${bad[j]?'dl':''}"${bad[j]?` title="Lớp ${d.total} – trường ${d.school===undefined?'không có':d.school}"`:''}>${wdLabel(d.key)}<br>${fmtDM(d.key)}</th>`).join('');
-  const body=m.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="nm">${esc(r.s.name)}</td>${r.marks.map((on,j)=>{
+  const body=m.rows.map((r,i)=>`<tr${r.noEat?' class="ne"':''}><td>${i+1}</td><td class="nm">${esc(r.s.name)}</td>${r.marks.map((on,j)=>{
       const k=okey(m.c,r.s,m.days[j].key);const ed=(k in S.over)?' ed':'';
       return `<td class="mk${bad[j]?' dl':''}${ed}" data-i="${i}" data-j="${j}">${on?'x':''}</td>`}).join('')}<td>${r.ate}</td><td>${r.extra}</td><td style="text-align:right">${vnd(r.money)}</td></tr>`).join('');
   const T=m.days.map((d,j)=>`<td class="${bad[j]?'dl':''}">${d.total}${bad[j]&&d.school!==undefined?`<br><small style="font-weight:400">(trường ${d.school})</small>`:''}</td>`).join('');
@@ -773,11 +771,11 @@ function stylesXml(){
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="4"><numFmt numFmtId="165" formatCode="0;\\-0;;@"/><numFmt numFmtId="166" formatCode="_(* #,##0.000_);_(* \\(#,##0.000\\);_(* &quot;-&quot;??_);_(@_)"/><numFmt numFmtId="167" formatCode="_(* #,##0_);_(* \\(#,##0\\);_(* &quot;-&quot;??_);_(@_)"/><numFmt numFmtId="169" formatCode="dd/mm"/></numFmts>
-<fonts count="5"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><sz val="11"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="11"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="8"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="6"/><name val="Times New Roman"/><family val="1"/></font></fonts>
+<fonts count="7"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><sz val="11"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="11"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="8"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="6"/><name val="Times New Roman"/><family val="1"/></font><font><sz val="11"/><color rgb="FF4A90D9"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="11"/><color rgb="FF4A90D9"/><name val="Times New Roman"/><family val="1"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE699"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color indexed="64"/></left><right style="thin"><color indexed="64"/></right><top style="thin"><color indexed="64"/></top><bottom style="thin"><color indexed="64"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color indexed="64"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="29">
+<cellXfs count="33">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
@@ -807,6 +805,10 @@ function stylesXml(){
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs></styleSheet>`;
 }
 /* chỉ số style: 1 ô dấu x | 2 giữa có viền | 3 tổng ngày | 4 tiền | 5 tên | 6 tổng đậm | 7 tiêu đề đậm | 8 tiêu đề xuống dòng | 9 thứ (6pt) | 10 ngày dd/mm | 11 tiêu đề giữa | 12 phải đậm | 13 viền trên giữa | 14 trái | 15 ô viền | 16.. nhãn Thông tin */
@@ -858,13 +860,14 @@ function buildXlsx(m){
   for(let i=0;i<R;i++){
     const r=first+i,row=m.rows[i];
     let t=rowOpen(r,13.85);
-    t+=cell('A'+r,2,row?i+1:'',{f:`'Thông tin'!A${7+i}`});
-    t+=cell('B'+r,5,row?row.s.name:'',{f:`IF(VLOOKUP(A${r},'Thông tin'!$A$7:$B$${lastInfo},2,FALSE)=0,"",VLOOKUP(A${r},'Thông tin'!$A$7:$B$${lastInfo},2,FALSE))`});
-    for(let j=0;j<N;j++)t+=cell(dC(j)+r,1,row&&row.marks[j]?'x':'');
-    t+=cell(L(cAB)+r,2,row?row.ate:'',{f:`IF(B${r}="","",COUNTIF(C${r}:${lastD}${r},"x"))`});
-    t+=cell(L(cAC)+r,2,row?row.extra:'',{f:`IF(B${r}="","",'Thông tin'!$B$4-${L(cAB)}${r})`});
-    t+=cell(L(cAD)+r,4,row?row.extra*price:'',{f:`IF(B${r}="","",${L(cAC)}${r}*'Thông tin'!$B$3)`});
-    t+=cell(L(cAE)+r,15,'');
+    const ne=!!(row&&row.noEat);
+    t+=cell('A'+r,ne?29:2,row?i+1:'',{f:`'Thông tin'!A${7+i}`});
+    t+=cell('B'+r,ne?31:5,row?row.s.name:'',{f:`IF(VLOOKUP(A${r},'Thông tin'!$A$7:$B$${lastInfo},2,FALSE)=0,"",VLOOKUP(A${r},'Thông tin'!$A$7:$B$${lastInfo},2,FALSE))`});
+    for(let j=0;j<N;j++)t+=cell(dC(j)+r,ne?29:1,row&&row.marks[j]?'x':'');
+    t+=cell(L(cAB)+r,ne?29:2,row?row.ate:'',{f:`IF(B${r}="","",COUNTIF(C${r}:${lastD}${r},"x"))`});
+    t+=cell(L(cAC)+r,ne?29:2,row?row.extra:'',{f:`IF(B${r}="","",IF(${L(cAB)}${r}=0,0,'Thông tin'!$B$4-${L(cAB)}${r}))`});
+    t+=cell(L(cAD)+r,ne?30:4,row?row.extra*price:'',{f:`IF(B${r}="","",${L(cAC)}${r}*'Thông tin'!$B$3)`});
+    t+=cell(L(cAE)+r,ne?29:15,'');
     rows+=t+'</row>';
   }
   // TỔNG
@@ -950,7 +953,7 @@ function layoutSheet(m){
         const cy=y+h/2+(i-(lines.length-1)/2)*lh;
         const tw=textW(ln,size,bold);
         const tx=al==='center'?x+(w-tw)/2:al==='left'?x+4:x+w-5-tw;
-        ops.push({k:'t',s:ln,x:tx,y:cy+size*(FONTS.asc+FONTS.desc)/2/FONTS.upem,size,bold});
+        ops.push({k:'t',s:ln,x:tx,y:cy+size*(FONTS.asc+FONTS.desc)/2/FONTS.upem,size,bold,blue:!!o.blue});
       });
     }
     box(1,1,6,1,'TRƯỜNG THCS VÀ THPT NGUYỄN SIÊU',{border:false,bold:true});
@@ -960,10 +963,11 @@ function layoutSheet(m){
     box(cAB,2,cAB,3,'Tổng số bữa ăn',{bold:true,wrap:true});box(cAC,2,cAC,3,'Tổng số bữa ăn thừa',{bold:true,wrap:true});box(cAD,2,cAD,3,'Số tiền\ncòn lại',{bold:true,wrap:true});box(cAE,2,cAE,3,'Ký tên',{bold:true});
     for(let i=0;i<R;i++){
       const r=4+i,row=slice[i];
-      box(1,r,1,r,row?base+i+1:'');box(2,r,2,r,row?row.s.name:'',{align:'left'});
-      for(let j=0;j<N;j++)box(dc(j),r,dc(j),r,row&&row.marks[j]?'x':'');
-      box(cAB,r,cAB,r,row?row.ate:'');box(cAC,r,cAC,r,row?row.extra:'');
-      box(cAD,r,cAD,r,row?f3(row.extra*price):'',{align:'right',bold:true});box(cAE,r,cAE,r,'');
+      const bl={blue:!!(row&&row.noEat)};
+      box(1,r,1,r,row?base+i+1:'',bl);box(2,r,2,r,row?row.s.name:'',{align:'left',...bl});
+      for(let j=0;j<N;j++)box(dc(j),r,dc(j),r,row&&row.marks[j]?'x':'',bl);
+      box(cAB,r,cAB,r,row?row.ate:'',bl);box(cAC,r,cAC,r,row?row.extra:'',bl);
+      box(cAD,r,cAD,r,row?(row.noEat?'0':f3(row.extra*price)):'',{align:'right',bold:true,...bl});box(cAE,r,cAE,r,'');
     }
     if(last){
       box(1,T,2,T,'TỔNG',{bold:true});
@@ -1020,7 +1024,7 @@ function buildPdf(L){
       else if(o.k==='l')c+=`${f2(ox+o.x1*s)} ${f2(PHpt-(oy+o.y1*s))} m ${f2(ox+o.x2*s)} ${f2(PHpt-(oy+o.y2*s))} l S\n`;
       else{
         let hex='';for(const ch of o.s)hex+=glyph(ch,o.bold)[0].toString(16).padStart(4,'0');
-        c+=`BT /F${o.bold?2:1} ${f2(o.size*s)} Tf ${f2(ox+o.x*s)} ${f2(PHpt-(oy+o.y*s))} Td <${hex}> Tj ET\n`;
+        c+=`${o.blue?'0.29 0.565 0.851 rg ':''}BT /F${o.bold?2:1} ${f2(o.size*s)} Tf ${f2(ox+o.x*s)} ${f2(PHpt-(oy+o.y*s))} Td <${hex}> Tj ET\n${o.blue?'0 g\n':''}`;
       }
     }
     return c;
@@ -1118,7 +1122,6 @@ function maskDMY(el,onOk){
 }
 maskDMY($('#dFrom'),k=>{S.from=k;$('#selMonth').value='custom';S.year=schoolYearOf(S.from);$('#oYear').value=S.year;refreshAll()});
 maskDMY($('#dTo'),k=>{S.to=k;$('#selMonth').value='custom';refreshAll()});
-$('#keepZero').onchange=e=>{S.keepZero=e.target.checked;refreshAll()};
 $('#incAll').onchange=e=>{S.incAll=e.target.checked;refreshAll()};
 $('#oTeacher').oninput=e=>{S.teacher=e.target.value;refreshAll()};
 $('#oPrice').oninput=e=>{S.price=+e.target.value||0;refreshAll()};
