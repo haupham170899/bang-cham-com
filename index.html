@@ -244,6 +244,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
 #p0 .p2head>div:first-child{flex:1 1 360px;min-width:0}.addwrap{flex:0 0 auto}
 .pwov{position:fixed;inset:0;background:rgba(0,21,41,.55);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}.pwbox{background:#fff;border-radius:14px;padding:20px 22px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}.pwbox p{margin:6px 0 12px;font-size:13px;color:#52617a}.pwbox input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cfd9e6;border-radius:8px;font:inherit}.pwerr{color:#c0392b;font-size:12.5px;min-height:18px;margin-top:6px}.pwbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .dfempty{background:#fff;border:1px dashed #b6c8de;border-radius:12px;padding:28px 18px;text-align:center;color:#52617a}
+.logn{margin:10px 0 0;font-size:11.5px;line-height:1.45;color:#7a8aa0;font-style:italic}
 </style>
 </head>
 <body>
@@ -329,6 +330,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
           <button class="btn sec" id="btnXlsx">⬇ Tải Excel (.xlsx)</button>
         </div>
         <div id="exMsg"></div>
+        <p class="logn">Khi tải file, app ghi nhận lớp, giáo viên chủ nhiệm và tháng để thống kê số lớp đã sử dụng. Không lưu danh sách hay điểm danh của học sinh.</p>
         <div class="nav2" style="margin-top:18px"><button class="btn sec" data-go="3">← Bước 3</button></div>
       </div>
       <div id="pdfWrap"></div>
@@ -1063,12 +1065,21 @@ function buildPdf(L){
 }
 let dlCap=null;
 if(window.claude&&claude.use)claude.use('downloads').then(x=>{dlCap=x}).catch(()=>{});
-async function saveFile(name,blob,mime){
+function logUsage(m,kind){
+  try{
+    const r=reconStat(m);const bad=r.lech+r.thieu;const p=parseKey(S.from);
+    const full=isFullMonth(S.from,S.to);
+    const body={action:'log',cls:m.c.name,teacher:S.teacher||'',month:full?(p.m+'/'+p.y):(fmtDMY(S.from)+' - '+fmtDMY(S.to)),from:fmtDMY(S.from),to:fmtDMY(S.to),students:m.rows.length,days:m.days.length,
+      status:Object.keys(SCHOOL.byClass).length?(r.good?'Đã khớp':'Lệch '+bad+' ngày'):'Chưa có bảng tổng trường',kind};
+    fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
+async function saveFile(name,blob,kind,m){
   const el=$('#exMsg');
   try{
     if(dlCap){await dlCap.save({filename:name,data:blob})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');
+    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');if(m)logUsage(m,kind);
   }catch(e){if(e&&e.code==='declined')msg(el,'info','Đã huỷ lưu file.');else msg(el,'bad','Không lưu được file: '+esc(e&&e.message||e))}
 }
 const fname=ext=>{const m=buildModel();const p=parseKey(S.from);return `Tien-an-thua_${m.c.name}_${isFullMonth(S.from,S.to)?'T'+p.m+'-'+p.y:fmtDM(S.from).replace('/','.')+'_'+fmtDM(S.to).replace('/','.')}.${ext}`};
@@ -1120,8 +1131,8 @@ $('#oSign').oninput=e=>{
 };
 $('#oSign').onblur=e=>{if(!e.target.classList.contains('bad'))e.target.value=fmtDMY2(S.sign)};
 $('#btnReset').onclick=()=>{S.over={};refreshAll()};
-$('#btnXlsx').onclick=async()=>{const m=guard();if(!m)return;try{const u8=await buildXlsx(m);await saveFile(fname('xlsx'),new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}catch(e){msg($('#exMsg'),'bad','Lỗi tạo Excel: '+esc(e.message))}};
-$('#btnPdf').onclick=async()=>{const m=guard();if(!m)return;try{await saveFile(fname('pdf'),buildPdf(layoutSheet(m)))}catch(e){msg($('#exMsg'),'bad','Lỗi tạo PDF: '+esc(e.message))}};
+$('#btnXlsx').onclick=async()=>{const m=guard();if(!m)return;try{const u8=await buildXlsx(m);await saveFile(fname('xlsx'),new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Excel',m)}catch(e){msg($('#exMsg'),'bad','Lỗi tạo Excel: '+esc(e.message))}};
+$('#btnPdf').onclick=async()=>{const m=guard();if(!m)return;try{await saveFile(fname('pdf'),buildPdf(layoutSheet(m)),'PDF',m)}catch(e){msg($('#exMsg'),'bad','Lỗi tạo PDF: '+esc(e.message))}};
 
 
 const DATAFILES=[];
