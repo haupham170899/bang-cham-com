@@ -164,7 +164,8 @@ html,body{height:100%;overflow:hidden}
 #p3 .statbar{margin-top:6px;padding:6px 12px;font-size:13px}
 #p4 .exp{flex:1;min-height:0}
 #pdfWrap canvas{max-height:calc(100vh - 130px)}
-.guide{margin:2px 0 8px;padding-left:20px;color:#d4141c;font-weight:700;font-size:13.5px;line-height:1.45}
+.guide{margin:2px 0 8px;padding-left:20px;font-size:13.5px;line-height:1.45}
+.guide .rd{color:#d4141c;font-weight:700}
 
 .mbar,.navfoot{display:none}
 @media(max-width:820px){
@@ -305,7 +306,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
 
   <section class="panel" id="p3">
     <h2>Bước 3: Điều chỉnh</h2>
-    <ul class="guide"><li>Thầy/Cô kiểm tra thông tin chung và bảng chấm cơm.</li><li>Bấm vào ô để thêm hoặc bỏ dấu x (ô đã sửa sẽ có màu vàng đậm).</li><li>Cột vàng nhạt là ngày chưa khớp bảng tổng trường và sẽ cập nhật theo khi Thầy/Cô sửa.</li></ul>
+    <ul class="guide"><li>Thầy/Cô kiểm tra thông tin chung và bảng chấm cơm.</li><li><span class="rd">Bấm vào ô</span> để <span class="rd">thêm</span> hoặc <span class="rd">bỏ</span> dấu x (ô đã sửa sẽ có màu vàng đậm).</li><li>Cột vàng nhạt là ngày chưa khớp bảng tổng trường và sẽ cập nhật theo khi Thầy/Cô sửa.</li></ul>
     <div class="row" style="margin-top:0">
       <label class="f">Giáo viên chủ nhiệm<input id="oTeacher" class="wide"></label>
       <label class="f">Giá mỗi bữa (đồng)<input id="oPrice" type="number" min="0" step="500"></label>
@@ -331,7 +332,6 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
           <button class="btn sec" id="btnXlsx">⬇ Tải Excel (.xlsx)</button>
         </div>
         <div id="exMsg"></div>
-        <p class="logn">Khi tải file lớp lên và khi xuất file, app ghi nhận lớp, giáo viên chủ nhiệm và tháng để thống kê số lớp đã sử dụng. Không lưu danh sách hay điểm danh của học sinh.</p>
         <div class="nav2" style="margin-top:18px"><button class="btn sec" data-go="3">← Bước 3</button></div>
       </div>
       <div id="pdfWrap"></div>
