@@ -330,7 +330,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
           <button class="btn sec" id="btnXlsx">⬇ Tải Excel (.xlsx)</button>
         </div>
         <div id="exMsg"></div>
-        <p class="logn">Khi tải file, app ghi nhận lớp, giáo viên chủ nhiệm và tháng để thống kê số lớp đã sử dụng. Không lưu danh sách hay điểm danh của học sinh.</p>
+        <p class="logn">Khi tải file lớp lên và khi xuất file, app ghi nhận lớp, giáo viên chủ nhiệm và tháng để thống kê số lớp đã sử dụng. Không lưu danh sách hay điểm danh của học sinh.</p>
         <div class="nav2" style="margin-top:18px"><button class="btn sec" data-go="3">← Bước 3</button></div>
       </div>
       <div id="pdfWrap"></div>
@@ -610,6 +610,7 @@ async function loadA(files){
   if(errs.length)h+='<br>Bỏ qua: '+esc(errs.join(' | '));
   msg(el,'ok',h);
   initRange();
+  try{const m=buildModel();if(m)logUsage(m,'Tải file lớp lên')}catch(e){}
 }
 async function loadB(f){
   const el=$('#infoB');
@@ -1079,7 +1080,7 @@ async function saveFile(name,blob,kind,m){
   try{
     if(dlCap){await dlCap.save({filename:name,data:blob})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');if(m)logUsage(m,kind);
+    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');if(m)logUsage(m,'Xuất '+kind+' thành công');
   }catch(e){if(e&&e.code==='declined')msg(el,'info','Đã huỷ lưu file.');else msg(el,'bad','Không lưu được file: '+esc(e&&e.message||e))}
 }
 const fname=ext=>{const m=buildModel();const p=parseKey(S.from);return `Tien-an-thua_${m.c.name}_${isFullMonth(S.from,S.to)?'T'+p.m+'-'+p.y:fmtDM(S.from).replace('/','.')+'_'+fmtDM(S.to).replace('/','.')}.${ext}`};
