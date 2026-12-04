@@ -327,6 +327,7 @@ input.dmy{width:120px}input.dmy.bad{border-color:#e5484d;background:#fff5f5}
     <div class="exp">
       <div class="expL">
         <div id="expSum"></div>
+        <label class="f" id="exNeBox" style="flex-direction:row;align-items:center;gap:6px;margin:12px 0 2px" hidden><input type="checkbox" id="exNoEat"> Loại HS không ăn bữa nào khỏi danh sách in</label>
         <div class="expbtns">
           <button class="btn" id="btnPdf">⬇ Tải PDF (A4 ngang)</button>
           <button class="btn sec" id="btnXlsx">⬇ Tải Excel (.xlsx)</button>
@@ -512,7 +513,7 @@ function parseSchool(sheets,hintMonths){
 }
 
 /* ---------- trạng thái ---------- */
-const S={step:1,classes:{},cls:'',from:'',to:'',incAll:false,over:{},meals:22,price:60000,teacher:'',year:'',sign:'',priceTouched:false,teacherTouched:false};
+const S={step:1,classes:{},cls:'',from:'',to:'',incAll:false,exNoEat:false,over:{},meals:22,price:60000,teacher:'',year:'',sign:'',priceTouched:false,teacherTouched:false};
 /* dữ liệu bảng tổng trường có sẵn trong hệ thống (tháng 11/2026), có thể cập nhật thêm */
 const SCHOOL_DEFAULT={"byClass":{},"days":[]};
 const SCHOOL_EXTRA=[];
@@ -564,7 +565,9 @@ function buildModel(){
     if(noEat)dropped.push(s.name);
     return{s,marks,ate,noEat,extra:noEat?0:meals-ate,money:noEat?0:(meals-ate)*price};
   });
-  return{c,school,sc,days,skipped,dropped,rows,meals,price,
+  const allRows=rows;
+  const outRows=(S.exNoEat&&S.step===4)?rows.filter(r=>!r.noEat):rows;
+  return{c,school,sc,days,skipped,dropped,rows:outRows,allRows,meals,price,
     sumInternal:days.reduce((a,d)=>a+d.total,0),
     sumSchool:days.reduce((a,d)=>a+(d.school||0),0)};
 }
@@ -670,6 +673,7 @@ function updateNav(m){
 }
 let expToken=0;
 async function renderExport(m){
+  $('#exNeBox').hidden=!m.dropped.length;$('#exNoEat').checked=S.exNoEat;
   const wrap=$('#pdfWrap'),sum=$('#expSum');
   if(!m.days.length){msg(sum,'bad','Không có ngày ăn nào trong khoảng đã chọn — quay lại Bước 1.');wrap.innerHTML='';return}
   const r=reconStat(m);
@@ -678,7 +682,7 @@ async function renderExport(m){
   const per=isFullMonth(S.from,S.to)?`Tháng ${fp.m}/${fp.y}`:`${fmtDMY(S.from)} – ${fmtDMY(S.to)}`;
   const bad=r.lech+r.thieu;
   let h=`<ul class="exl"><li>Lớp: <b>${esc(m.c.name)}</b></li>`
-   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?`<br><i class="neTxt">(trong đó ${m.dropped.length} bạn không ăn trưa tại trường)</i>`:''}</li>`
+   +`<li>Số học sinh: <b>${m.rows.length}</b>${m.dropped.length?`<br><i class="neTxt">(Có ${m.dropped.length} bạn không ăn trưa tại trường${S.exNoEat?', đã loại khỏi danh sách in':''})</i>`:''}</li>`
    +`<li>Thời gian: <b>${per}</b><br><i>(từ ${fmtDMY(S.from)} đến ${fmtDMY(S.to)})</i></li>`
    +`<li>Số ngày chấm cơm: <b>${m.days.length}</b> ngày</li>`
    +`<li><b>Lưu ý:</b><ul><li>${r.good?'<b>Đã khớp</b> bảng tổng của trường.':`<b>Chưa khớp</b> bảng tổng của trường (${bad}/${m.days.length} ngày lệch).`}</li>`
@@ -1123,6 +1127,7 @@ function maskDMY(el,onOk){
 }
 maskDMY($('#dFrom'),k=>{S.from=k;$('#selMonth').value='custom';S.year=schoolYearOf(S.from);$('#oYear').value=S.year;refreshAll()});
 maskDMY($('#dTo'),k=>{S.to=k;$('#selMonth').value='custom';refreshAll()});
+$('#exNoEat').onchange=e=>{S.exNoEat=e.target.checked;refreshAll()};
 $('#incAll').onchange=e=>{S.incAll=e.target.checked;refreshAll()};
 $('#oTeacher').oninput=e=>{S.teacher=e.target.value;refreshAll()};
 $('#oPrice').oninput=e=>{S.price=+e.target.value||0;refreshAll()};
