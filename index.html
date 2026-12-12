@@ -1290,6 +1290,13 @@ $('#fileSchool').onchange=async e=>{
   }catch(err){addMsg('Không thêm được: '+(err.message||err),'err')}
 };
 cloudLoad();
+// Ghi nhận lượt mở app (1 lần mỗi phiên tab; bỏ qua khi chạy local/test)
+try{
+  if(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname)&&!sessionStorage.getItem('cc_opened')){
+    sessionStorage.setItem('cc_opened','1');
+    fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',cls:'',teacher:'',month:'',from:'',to:'',students:0,days:0,status:'',kind:'Mở app'}),keepalive:true}).catch(()=>{});
+  }
+}catch(e){}
 $('#dtab').onclick=()=>showStep(0);
 renderDataFiles();
 window.__app={S,showStep,buildModel,buildXlsx,layoutSheet,buildPdf,parseInternal,parseSchool,readXlsx};
