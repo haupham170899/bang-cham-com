@@ -1317,8 +1317,10 @@ const nowVN=()=>new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',h
 const newSid=()=>(/[?&]test\b/.test(location.search)?'test-':'')+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const sessOn=()=>/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname);
 function sessSave(){try{sessionStorage.setItem('cc_sess',JSON.stringify(SESS))}catch(e){}}
+function monthText(){try{if(!S.cls||!S.from)return '';const p=parseKey(S.from);return isFullMonth(S.from,S.to)?(p.m+'/'+p.y):(fmtDMY(S.from)+' - '+fmtDMY(S.to))}catch(e){return ''}}
 function sessSend(event,extra){
   if(!sessOn())return;
+  extra=Object.assign({month:monthText()},extra||{});
   DEVICE_READY.then(d=>{try{fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'sess',sid:SESS.sid,event,device:d,openAt:SESS.openAt},extra||{})),keepalive:true}).catch(()=>{})}catch(e){}});
 }
 function adjText(){const p=[];const n=Object.keys(S.over).length;if(n)p.push('sửa '+n+' ô chấm');if(S.incAll)p.push('giữ ngày không có bữa ăn');if(S.exNoEat)p.push('loại HS không ăn');return p.length?'Có: '+p.join(', '):'Không'}
