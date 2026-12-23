@@ -632,7 +632,8 @@ async function loadA(files){
   if(errs.length)h+='<br>Bỏ qua: '+esc(errs.join(' | '));
   msg(el,'ok',h);
   initRange();
-  try{const m=buildModel();if(m)logUsage(m,'Tải file lớp lên')}catch(e){}
+  try{const m=buildModel();if(m){const r=reconStat(m);const bad=r.lech+r.thieu;SESS.up++;if(SESS.up>1)SESS.sid=newSid();sessSave();
+    sessSend('upload',{cls:m.c.name,teacher:S.teacher||'',status:Object.keys(SCHOOL.byClass).length?(r.good?'Đã khớp':'Lệch '+bad+' ngày'):'Chưa có bảng tổng trường',adj:adjText()})}}catch(e){}
 }
 async function loadB(f){
   const el=$('#infoB');
@@ -783,7 +784,7 @@ function renderPreview(m){
   el.querySelectorAll('td.mk').forEach(td=>td.onclick=()=>{
     const i=+td.dataset.i,j=+td.dataset.j;const r=m.rows[i];const key=okey(m.c,r.s,m.days[j].key);
     const orig=!!r.s.marks[m.days[j].key];const nv=!r.marks[j];
-    if(nv===orig)delete S.over[key];else S.over[key]=nv;
+    if(nv===orig)delete S.over[key];else S.over[key]=nv;sessAdjust();
     const sc=$('#p3');const top=sc.querySelector('.pv').scrollTop,left=sc.querySelector('.pv').scrollLeft;
     refreshAll();
     const pv=sc.querySelector('.pv');pv.scrollTop=top;pv.scrollLeft=left;
@@ -1109,7 +1110,7 @@ async function saveFile(name,blob,kind,m){
   try{
     if(dlCap){await dlCap.save({filename:name,data:blob})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');if(m)logUsage(m,'Xuất '+kind+' thành công');
+    msg(el,'ok','Đã tạo file <b>'+esc(name)+'</b>.');if(m){sessSend('adjust',{adj:adjText()});sessSend(kind==='PDF'?'pdf':'xls')}
   }catch(e){if(e&&e.code==='declined')msg(el,'info','Đã huỷ lưu file.');else msg(el,'bad','Không lưu được file: '+esc(e&&e.message||e))}
 }
 const fname=ext=>{const m=buildModel();const p=parseKey(S.from);return `Tien-an-thua_${m.c.name}_${isFullMonth(S.from,S.to)?'T'+p.m+'-'+p.y:fmtDM(S.from).replace('/','.')+'_'+fmtDM(S.to).replace('/','.')}.${ext}`};
@@ -1147,8 +1148,8 @@ function maskDMY(el,onOk){
 }
 maskDMY($('#dFrom'),k=>{S.from=k;$('#selMonth').value='custom';S.year=schoolYearOf(S.from);$('#oYear').value=S.year;refreshAll()});
 maskDMY($('#dTo'),k=>{S.to=k;$('#selMonth').value='custom';refreshAll()});
-$('#exNoEat').onchange=e=>{S.exNoEat=e.target.checked;refreshAll()};
-$('#incAll').onchange=e=>{S.incAll=e.target.checked;refreshAll()};
+$('#exNoEat').onchange=e=>{S.exNoEat=e.target.checked;sessAdjust();refreshAll()};
+$('#incAll').onchange=e=>{S.incAll=e.target.checked;sessAdjust();refreshAll()};
 $('#oTeacher').oninput=e=>{S.teacher=e.target.value;refreshAll()};
 $('#oPrice').oninput=e=>{S.price=+e.target.value||0;refreshAll()};
 $('#oMeals').oninput=e=>{S.meals=+e.target.value||0;refreshAll()};
@@ -1310,12 +1311,22 @@ $('#fileSchool').onchange=async e=>{
   }catch(err){addMsg('Không thêm được: '+(err.message||err),'err')}
 };
 cloudLoad();
-// Ghi nhận lượt mở app (1 lần mỗi phiên tab; bỏ qua khi chạy local/test)
+// Phiên sử dụng: mỗi lần mở app = 1 hàng trong sheet thongke (hàng mới nhất ở trên)
+let SESS={sid:'',openAt:'',up:0},SESS_T=0;
+const nowVN=()=>new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour12:false}).replace(',','');
+const newSid=()=>(/[?&]test\b/.test(location.search)?'test-':'')+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sessOn=()=>/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname);
+function sessSave(){try{sessionStorage.setItem('cc_sess',JSON.stringify(SESS))}catch(e){}}
+function sessSend(event,extra){
+  if(!sessOn())return;
+  DEVICE_READY.then(d=>{try{fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'sess',sid:SESS.sid,event,device:d,openAt:SESS.openAt},extra||{})),keepalive:true}).catch(()=>{})}catch(e){}});
+}
+function adjText(){const p=[];const n=Object.keys(S.over).length;if(n)p.push('sửa '+n+' ô chấm');if(S.incAll)p.push('giữ ngày không có bữa ăn');if(S.exNoEat)p.push('loại HS không ăn');return p.length?'Có: '+p.join(', '):'Không'}
+function sessAdjust(){clearTimeout(SESS_T);SESS_T=setTimeout(()=>sessSend('adjust',{adj:adjText()}),1500)}
 try{
-  if(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname)&&!sessionStorage.getItem('cc_opened')){
-    sessionStorage.setItem('cc_opened','1');
-    DEVICE_READY.then(d=>fetch(CLOUD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',cls:'',teacher:'',month:'',from:'',to:'',students:0,days:0,status:'',kind:'Mở app',device:d}),keepalive:true}).catch(()=>{}));
-  }
+  let st=null;try{st=JSON.parse(sessionStorage.getItem('cc_sess')||'null')}catch(e){}
+  if(st&&st.sid)SESS=st;
+  else{SESS={sid:newSid(),openAt:nowVN(),up:0};sessSave();sessSend('open')}
 }catch(e){}
 $('#dtab').onclick=()=>showStep(0);
 renderDataFiles();
